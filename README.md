@@ -2,7 +2,7 @@
 
 Hands-on labs in **SQL, Python, JavaScript and API integration**, with a focus on **debugging and troubleshooting**. They're built around the kind of martech integration work I've designed as a Solutions Architect: email and messaging platforms, e-commerce webhooks, server-side conversion APIs and observability.
 
-> **Status:** 12-week programme started December 2026. The [roadmap](docs/ROADMAP.md) shows which labs are scaffolded, in progress or done. Every bug I diagnose goes in the [debugging log](DEBUGGING_LOG.md).
+> **Status:** 12-week programme re-started November 2026. The [roadmap](docs/ROADMAP.md) shows which labs are scaffolded, in progress or done. Every bug I diagnose goes in the [debugging log](DEBUGGING_LOG.md).
 
 ## What's here
 
