@@ -1,0 +1,17 @@
+{
+  "name": "esp-lab-webhook-receiver",
+  "version": "1.0.0",
+  "description": "Week 8: webhook receiver with HMAC verification, idempotency and ordering",
+  "type": "module",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test test/*.test.js",
+    "send": "node scripts/send-test-webhook.js"
+  },
+  "engines": { "node": ">=20" },
+  "dependencies": {
+    "express": "^4.21.0"
+  },
+  "license": "MIT"
+}

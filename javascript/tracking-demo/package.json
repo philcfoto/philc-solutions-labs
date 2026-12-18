@@ -1,0 +1,10 @@
+{
+  "name": "esp-lab-tracking-demo",
+  "version": "1.0.0",
+  "description": "Week 9: Meta Pixel + Conversions API with event_id deduplication",
+  "type": "module",
+  "scripts": { "start": "node server.js" },
+  "engines": { "node": ">=20" },
+  "dependencies": { "express": "^4.21.0" },
+  "license": "MIT"
+}

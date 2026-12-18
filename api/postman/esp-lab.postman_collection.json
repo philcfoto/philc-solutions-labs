@@ -1,0 +1,182 @@
+{
+  "info": {
+    "name": "ESP Lab",
+    "description": "Week 10: tests for the mock ESP API, the webhook receiver and the metrics service. Run in Postman or with Newman.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "Mock ESP",
+      "item": [
+        {
+          "name": "Health",
+          "request": { "method": "GET", "url": "{{espBaseUrl}}/health" },
+          "event": [{ "listen": "test", "script": { "exec": [
+            "pm.test('status 200', () => pm.response.to.have.status(200));",
+            "pm.test('responds under 500 ms', () => pm.expect(pm.response.responseTime).to.be.below(500));"
+          ] } }]
+        },
+        {
+          "name": "Events without token is 401",
+          "request": { "method": "GET", "url": "{{espBaseUrl}}/v1/events" },
+          "event": [{ "listen": "test", "script": { "exec": [
+            "pm.test('401 when no token', () => pm.response.to.have.status(401));"
+          ] } }]
+        },
+        {
+          "name": "Events page 1",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{espToken}}" }],
+            "url": { "raw": "{{espBaseUrl}}/v1/events?limit=50", "host": ["{{espBaseUrl}}"], "path": ["v1", "events"], "query": [{ "key": "limit", "value": "50" }] }
+          },
+          "event": [{ "listen": "test", "script": { "exec": [
+            "const body = pm.response.json();",
+            "pm.test('status 200', () => pm.response.to.have.status(200));",
+            "pm.test('returns 50 records', () => pm.expect(body.data).to.have.lengthOf(50));",
+            "pm.test('records have the expected shape', () => {",
+            "  body.data.forEach(e => pm.expect(e).to.include.all.keys('id','campaign_id','email','type','timestamp'));",
+            "});",
+            "pm.test('next_cursor present', () => pm.expect(body.next_cursor).to.be.a('string'));",
+            "pm.collectionVariables.set('nextCursor', body.next_cursor);",
+            "pm.collectionVariables.set('firstPageLastId', body.data[body.data.length - 1].id);"
+          ] } }]
+        },
+        {
+          "name": "Events page 2 (cursor)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{espToken}}" }],
+            "url": { "raw": "{{espBaseUrl}}/v1/events?limit=50&cursor={{nextCursor}}", "host": ["{{espBaseUrl}}"], "path": ["v1", "events"], "query": [{ "key": "limit", "value": "50" }, { "key": "cursor", "value": "{{nextCursor}}" }] }
+          },
+          "event": [{ "listen": "test", "script": { "exec": [
+            "const body = pm.response.json();",
+            "pm.test('page 2 does not repeat page 1', () => {",
+            "  pm.expect(body.data.map(e => e.id)).to.not.include(pm.collectionVariables.get('firstPageLastId'));",
+            "});"
+          ] } }]
+        },
+        {
+          "name": "Unknown campaign is 404",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{espToken}}" }],
+            "url": "{{espBaseUrl}}/v1/campaigns/cmp_999"
+          },
+          "event": [{ "listen": "test", "script": { "exec": [
+            "pm.test('404 with a helpful message', () => {",
+            "  pm.response.to.have.status(404);",
+            "  pm.expect(pm.response.json().detail).to.include('cmp_999');",
+            "});"
+          ] } }]
+        }
+      ]
+    },
+    {
+      "name": "Webhook receiver",
+      "item": [
+        {
+          "name": "Signed order webhook",
+          "event": [
+            { "listen": "prerequest", "script": { "exec": [
+              "const id = 'evt_' + Date.now();",
+              "const body = JSON.stringify({ id, type: 'order.updated', data: { order_id: 'ord_pm_' + Date.now(), status: 'paid', updated_at: new Date().toISOString() } });",
+              "const ts = Math.floor(Date.now() / 1000).toString();",
+              "const sig = CryptoJS.HmacSHA256(ts + '.' + body, pm.environment.get('webhookSecret')).toString(CryptoJS.enc.Hex);",
+              "pm.collectionVariables.set('webhookBody', body);",
+              "pm.collectionVariables.set('webhookTs', ts);",
+              "pm.collectionVariables.set('webhookSig', sig);"
+            ] } },
+            { "listen": "test", "script": { "exec": [
+              "pm.test('accepted (202)', () => pm.response.to.have.status(202));"
+            ] } }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "x-lab-timestamp", "value": "{{webhookTs}}" },
+              { "key": "x-lab-signature", "value": "{{webhookSig}}" }
+            ],
+            "body": { "mode": "raw", "raw": "{{webhookBody}}" },
+            "url": "{{webhookBaseUrl}}/webhooks/orders"
+          }
+        },
+        {
+          "name": "Same webhook again is a duplicate",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "x-lab-timestamp", "value": "{{webhookTs}}" },
+              { "key": "x-lab-signature", "value": "{{webhookSig}}" }
+            ],
+            "body": { "mode": "raw", "raw": "{{webhookBody}}" },
+            "url": "{{webhookBaseUrl}}/webhooks/orders"
+          },
+          "event": [{ "listen": "test", "script": { "exec": [
+            "pm.test('duplicate acknowledged with 200', () => pm.response.to.have.status(200));",
+            "pm.test('marked as duplicate', () => pm.expect(pm.response.json().status).to.include('duplicate'));"
+          ] } }]
+        },
+        {
+          "name": "Bad signature is 401",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "x-lab-timestamp", "value": "{{webhookTs}}" },
+              { "key": "x-lab-signature", "value": "deadbeef" }
+            ],
+            "body": { "mode": "raw", "raw": "{{webhookBody}}" },
+            "url": "{{webhookBaseUrl}}/webhooks/orders"
+          },
+          "event": [{ "listen": "test", "script": { "exec": [
+            "pm.test('401', () => pm.response.to.have.status(401));"
+          ] } }]
+        }
+      ]
+    },
+    {
+      "name": "Metrics service (needs SQL Server)",
+      "item": [
+        {
+          "name": "Campaigns",
+          "request": { "method": "GET", "url": "{{serviceBaseUrl}}/campaigns?limit=5" },
+          "event": [{ "listen": "test", "script": { "exec": [
+            "pm.test('status 200', () => pm.response.to.have.status(200));",
+            "const list = pm.response.json();",
+            "pm.test('returns up to 5 campaigns', () => pm.expect(list.length).to.be.within(1, 5));",
+            "pm.collectionVariables.set('campaignId', list[0].campaign_id);"
+          ] } }]
+        },
+        {
+          "name": "Campaign metrics",
+          "request": { "method": "GET", "url": "{{serviceBaseUrl}}/campaigns/{{campaignId}}/metrics" },
+          "event": [{ "listen": "test", "script": { "exec": [
+            "const m = pm.response.json();",
+            "pm.test('rates are percentages', () => {",
+            "  pm.expect(m.open_rate_pct).to.be.within(0, 100);",
+            "  pm.expect(m.click_rate_pct).to.be.within(0, m.open_rate_pct);",
+            "});"
+          ] } }]
+        },
+        {
+          "name": "Unknown contact is 404",
+          "request": { "method": "GET", "url": "{{serviceBaseUrl}}/contacts/999999/timeline" },
+          "event": [{ "listen": "test", "script": { "exec": [
+            "pm.test('404', () => pm.response.to.have.status(404));"
+          ] } }]
+        }
+      ]
+    }
+  ],
+  "variable": [
+    { "key": "nextCursor", "value": "" },
+    { "key": "firstPageLastId", "value": "" },
+    { "key": "webhookBody", "value": "" },
+    { "key": "webhookTs", "value": "" },
+    { "key": "webhookSig", "value": "" },
+    { "key": "campaignId", "value": "1" }
+  ]
+}

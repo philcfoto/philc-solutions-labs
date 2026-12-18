@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>ESP Lab — campaign dashboard</title>
+  <style>
+    body { font-family: system-ui, sans-serif; margin: 2rem; color: #1f2937; max-width: 960px; }
+    h1 { font-size: 1.4rem; }
+    #status { padding: .5rem .75rem; border-radius: 6px; background: #f3f4f6; margin-bottom: 1rem; font-size: .9rem; }
+    #status.error { background: #fee2e2; color: #991b1b; }
+    table { border-collapse: collapse; width: 100%; font-size: .9rem; }
+    th, td { text-align: left; padding: .4rem .6rem; border-bottom: 1px solid #e5e7eb; }
+    tr.campaign { cursor: pointer; }
+    tr.campaign:hover { background: #f9fafb; }
+    .bar { height: 10px; background: #2563eb; border-radius: 3px; }
+    #detail { margin-top: 1.5rem; }
+  </style>
+</head>
+<body>
+  <h1>Campaign dashboard</h1>
+  <div id="status">Loading…</div>
+  <table>
+    <thead><tr><th>Campaign</th><th>Channel</th><th>Sent</th></tr></thead>
+    <tbody id="campaigns"></tbody>
+  </table>
+  <section id="detail"></section>
+  <script type="module" src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Tracking demo — Pixel + CAPI deduplication</title>
+  <style>
+    body { font-family: system-ui, sans-serif; margin: 2rem; max-width: 720px; color: #1f2937; }
+    button { padding: .6rem 1rem; font-size: 1rem; cursor: pointer; }
+    pre { background: #f3f4f6; padding: 1rem; border-radius: 6px; overflow: auto; font-size: .8rem; }
+    label { display: block; margin: .5rem 0; }
+  </style>
+  <script src="/config.js"></script>
+  <script>
+    // Data layer: the single source of truth for tracking on the page
+    window.dataLayer = window.dataLayer || [];
+
+    // Meta Pixel base code (loads only if a Pixel ID is configured)
+    if (window.LAB_CONFIG.pixelId) {
+      !function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?
+      n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;
+      n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=!0;
+      t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,
+      document,'script','https://connect.facebook.net/en_US/fbevents.js');
+      fbq('init', window.LAB_CONFIG.pixelId);
+      fbq('track', 'PageView');
+    }
+  </script>
+</head>
+<body>
+  <h1>Checkout (demo)</h1>
+  <p>Clicking <b>Buy</b> sends the same <code>event_id</code> from the browser Pixel and from the server via the Conversions API, so Meta counts one purchase, not two.</p>
+  <label>Email <input id="email" type="email" value="test.user@example.com" /></label>
+  <label>Order value (£) <input id="value" type="number" value="49.99" step="0.01" /></label>
+  <label><input id="breakDedup" type="checkbox" /> Drill: use different event_ids (causes double counting)</label>
+  <button id="buy">Buy</button>
+  <h2>Log</h2>
+  <pre id="log"></pre>
+  <script type="module" src="/app.js"></script>
+</body>
+</html>
